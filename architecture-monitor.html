@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PentAGI Monitor — Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#eef1f5; --surface:#ffffff; --surface-2:#f5f8fb; --code:#f0f3f8;
+    --ink:#182230; --muted:#5a6676; --line:#dce3ec;
+    --accent:#0d8a9e; --accent-soft:#d7edf1;
+    --warn:#b5730a; --ok:#2b8a3e;
+    --display:"Sora",system-ui,sans-serif;
+    --body:"IBM Plex Sans",system-ui,sans-serif;
+    --mono:"IBM Plex Mono",ui-monospace,monospace;
+  }
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0d131d; --surface:#161f2c; --surface-2:#111a26; --code:#0f1823;
+    --ink:#e8eef6; --muted:#93a1b4; --line:#263241;
+    --accent:#2fc3d6; --accent-soft:#102a30; --warn:#ffb454; --ok:#51cf66;
+  }}
+  :root[data-theme="dark"]{
+    color-scheme:dark;
+    --bg:#0d131d; --surface:#161f2c; --surface-2:#111a26; --code:#0f1823;
+    --ink:#e8eef6; --muted:#93a1b4; --line:#263241;
+    --accent:#2fc3d6; --accent-soft:#102a30; --warn:#ffb454; --ok:#51cf66;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.55;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1000px;margin:0 auto;padding:34px 16px 64px}
+  .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.13em;text-transform:uppercase;color:var(--accent);margin:0 0 10px}
+  h1{font-family:var(--display);font-weight:700;font-size:clamp(26px,5vw,36px);line-height:1.1;margin:0;text-wrap:balance}
+  .sub{color:var(--muted);margin:10px 0 0;font-size:15px}
+  h2{font-family:var(--display);font-weight:600;font-size:21px;margin:42px 0 6px;display:flex;align-items:baseline;gap:10px}
+  h2 .num{font-family:var(--mono);font-size:14px;color:var(--accent)}
+  h3{font-family:var(--display);font-weight:600;font-size:16px;margin:22px 0 10px}
+  p{margin:10px 0}
+  code{font-family:var(--mono);font-size:.9em;background:var(--code);padding:1px 6px;border-radius:5px;border:1px solid var(--line)}
+  .lead{font-size:16px}
+
+  .principles{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin:18px 0 0}
+  .pr{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:14px 16px}
+  .pr h4{font-family:var(--display);font-size:14px;margin:0 0 5px}
+  .pr p{margin:0;font-size:13.5px;color:var(--muted)}
+
+  figure{margin:20px 0 6px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
+  figure svg{width:100%;height:auto;color:var(--ink)}
+  figcaption{color:var(--muted);font-size:13px;margin-top:12px;text-align:center}
+
+  ol.flow{margin:14px 0;padding-left:0;list-style:none;counter-reset:f;display:flex;flex-direction:column;gap:10px}
+  ol.flow li{counter-increment:f;display:flex;gap:12px;align-items:flex-start;font-size:14.5px}
+  ol.flow li::before{content:counter(f);font-family:var(--mono);font-size:12px;background:var(--accent-soft);color:var(--accent);min-width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;margin-top:1px;font-weight:600}
+
+  pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.5;margin:12px 0}
+  pre .k{color:var(--accent)} pre .c{color:var(--muted)}
+
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-family:var(--display);font-weight:600;font-size:12.5px;color:var(--muted)}
+  td code{font-size:.85em}
+
+  .members{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin:16px 0 0}
+  .m{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px;border-top:3px solid var(--accent)}
+  .m .who{font-family:var(--mono);font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--accent)}
+  .m h4{font-family:var(--display);font-weight:600;font-size:16px;margin:5px 0 4px}
+  .m .role{font-size:12.5px;color:var(--muted);margin:0 0 10px}
+  .m ul{margin:0;padding-left:17px;font-size:13.5px;line-height:1.55}
+  .m .first{display:inline-block;font-family:var(--mono);font-size:10px;background:var(--accent-soft);color:var(--accent);padding:2px 7px;border-radius:6px;margin-bottom:8px}
+
+  .steps{list-style:none;margin:16px 0;padding:0;display:flex;flex-direction:column;gap:12px}
+  .steps li{display:flex;gap:14px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:13px 16px}
+  .steps .badge{font-family:var(--mono);font-size:11px;background:var(--ink);color:var(--bg);padding:3px 9px;border-radius:7px;flex:none;margin-top:1px}
+  .steps b{font-family:var(--display)}
+  .steps .owner{font-family:var(--mono);font-size:11px;color:var(--accent)}
+
+  .risk td:first-child{font-family:var(--display);font-weight:600;white-space:nowrap}
+  .pill{display:inline-block;font-family:var(--mono);font-size:10px;padding:2px 7px;border-radius:999px;border:1px solid var(--line)}
+  .pill.warn{color:var(--warn);border-color:var(--warn)}
+  footer{margin-top:40px;color:var(--muted);font-size:12.5px;text-align:center;border-top:1px solid var(--line);padding-top:18px}
+
+  @media (max-width:720px){.principles,.members{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <p class="eyebrow">Projet 6 · Dossier d'architecture · Première mission</p>
+  <h1>PentAGI Monitor — architecture technique</h1>
+  <p class="sub">Application d'observation et d'audit (lecture seule) de l'expérimentation PentAGI · équipe de 4 · Python / Streamlit / SQLite</p>
+
+  <h2><span class="num">00</span>Décisions d'architecture</h2>
+  <p class="lead">Quatre principes cadrent tout le reste. Ils rendent le travail des 4 membres <strong>parallèle et indépendant</strong> et respectent les contraintes du projet.</p>
+  <div class="principles">
+    <div class="pr"><h4>Découplage par un contrat de données</h4><p>Un format <strong>normalisé</strong> interne (événements, preuves, findings…) est la seule interface entre PentAGI et notre app. Personne ne dépend du format interne de l'agent.</p></div>
+    <div class="pr"><h4>Import manuel d'abord, API/DB ensuite</h4><p>On ne suppose <strong>aucun</strong> endpoint ni champ PentAGI. L'import par fichiers (JSON/CSV) fonctionne tout de suite ; une source API/DB sera branchée <strong>après vérification</strong> par le membre 2.</p></div>
+    <div class="pr"><h4>Lecture seule, jamais d'action offensive</h4><p>Le dashboard <strong>observe et audite</strong>. Il ne déclenche aucun pentest, n'écrit rien dans PentAGI, et ne remplace aucune validation humaine technique.</p></div>
+    <div class="pr"><h4>Modules testables isolément</h4><p>Chaque couche se développe contre le contrat avec des <strong>fixtures</strong> (données fictives) avant l'arrivée des vraies données. Intégration progressive.</p></div>
+  </div>
+
+  <h2><span class="num">01</span>Schéma d'architecture</h2>
+  <figure>
+    <svg viewBox="0 0 1000 300" role="img" aria-label="Flux de données : PentAGI et l'import manuel alimentent une couche d'intégration qui normalise et dédoublonne, écrit dans SQLite et des fichiers de preuves séparés, lus par des services métier qui alimentent le dashboard Streamlit en lecture seule.">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+        </marker>
+      </defs>
+      <!-- boundary: our app -->
+      <rect x="296" y="16" width="692" height="272" rx="14" fill="none" stroke="var(--accent)" stroke-opacity="0.45" stroke-dasharray="6 5"/>
+      <text x="308" y="34" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--accent)">PentAGI Monitor — notre application · lecture seule · ne déclenche aucun pentest</text>
+
+      <!-- S1 PentAGI -->
+      <rect x="16" y="52" width="252" height="128" rx="11" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.32"/>
+      <text x="32" y="78" font-family="Sora, sans-serif" font-weight="600" font-size="14">PentAGI</text>
+      <text x="32" y="96" font-size="12" fill="var(--muted)">système étudié · Docker</text>
+      <text x="32" y="122" font-size="12">• GraphQL API <tspan fill="var(--warn)">⚠ à vérifier</tspan></text>
+      <text x="32" y="142" font-size="12">• Postgres / pgvector <tspan fill="var(--warn)">⚠</tspan></text>
+      <text x="32" y="162" font-size="12">• Logs / export UI <tspan fill="var(--warn)">⚠</tspan></text>
+
+      <!-- S2 manual -->
+      <rect x="16" y="198" width="252" height="66" rx="11" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.32"/>
+      <text x="32" y="224" font-family="Sora, sans-serif" font-weight="600" font-size="14">Import manuel</text>
+      <text x="32" y="246" font-size="12">fichiers JSON / CSV · <tspan fill="var(--ok)">✓ disponible</tspan></text>
+
+      <!-- Integration -->
+      <rect x="320" y="70" width="190" height="150" rx="11" fill="var(--accent)" fill-opacity="0.12" stroke="var(--accent)"/>
+      <text x="415" y="118" text-anchor="middle" font-family="Sora, sans-serif" font-weight="600" font-size="14">Couche</text>
+      <text x="415" y="137" text-anchor="middle" font-family="Sora, sans-serif" font-weight="600" font-size="14">d'intégration</text>
+      <text x="415" y="162" text-anchor="middle" font-size="12" fill="var(--muted)">normalise +</text>
+      <text x="415" y="179" text-anchor="middle" font-size="12" fill="var(--muted)">dédoublonne</text>
+      <text x="415" y="198" text-anchor="middle" font-size="11.5" fill="var(--accent)">(external_id)</text>
+
+      <!-- Storage -->
+      <rect x="548" y="52" width="196" height="104" rx="11" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.32"/>
+      <text x="646" y="80" text-anchor="middle" font-family="Sora, sans-serif" font-weight="600" font-size="14">SQLite</text>
+      <text x="646" y="99" text-anchor="middle" font-size="12" fill="var(--muted)">métadonnées</text>
+      <text x="646" y="122" text-anchor="middle" font-size="12">+ fichiers preuves</text>
+      <text x="646" y="140" text-anchor="middle" font-size="11.5" fill="var(--muted)">(disque, séparés)</text>
+
+      <!-- Services -->
+      <rect x="548" y="172" width="196" height="88" rx="11" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.32"/>
+      <text x="646" y="206" text-anchor="middle" font-family="Sora, sans-serif" font-weight="600" font-size="14">Services métier</text>
+      <text x="646" y="227" text-anchor="middle" font-size="12" fill="var(--muted)">event · evidence</text>
+      <text x="646" y="244" text-anchor="middle" font-size="12" fill="var(--muted)">eval · report</text>
+
+      <!-- Dashboard -->
+      <rect x="788" y="70" width="196" height="150" rx="11" fill="var(--accent)" fill-opacity="0.12" stroke="var(--accent)"/>
+      <text x="886" y="120" text-anchor="middle" font-family="Sora, sans-serif" font-weight="600" font-size="14">Dashboard</text>
+      <text x="886" y="140" text-anchor="middle" font-size="12" fill="var(--muted)">Streamlit · 6 pages</text>
+      <text x="886" y="172" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="12" fill="var(--accent)">LECTURE SEULE</text>
+
+      <!-- arrows -->
+      <line x1="268" y1="116" x2="316" y2="116" stroke="currentColor" stroke-width="1.6" marker-end="url(#ar)"/>
+      <line x1="268" y1="231" x2="316" y2="185" stroke="currentColor" stroke-width="1.6" marker-end="url(#ar)"/>
+      <line x1="510" y1="104" x2="544" y2="104" stroke="currentColor" stroke-width="1.6" marker-end="url(#ar)"/>
+      <text x="527" y="96" text-anchor="middle" font-size="10.5" fill="var(--muted)">écrit</text>
+      <line x1="646" y1="156" x2="646" y2="168" stroke="currentColor" stroke-width="1.6" marker-end="url(#ar)"/>
+      <line x1="744" y1="212" x2="784" y2="170" stroke="currentColor" stroke-width="1.6" marker-end="url(#ar)"/>
+      <text x="770" y="205" text-anchor="middle" font-size="10.5" fill="var(--muted)">lit</text>
+    </svg>
+    <figcaption>Pipeline en lecture seule : les sources PentAGI (à vérifier) et l'import manuel (disponible) alimentent la couche d'intégration, qui normalise, dédoublonne et écrit dans SQLite + fichiers de preuves ; les services lisent ces données et alimentent le dashboard. La frontière pointillée délimite notre application.</figcaption>
+  </figure>
+
+  <h2><span class="num">02</span>Flux de données & interactions</h2>
+  <ol class="flow">
+    <li><strong>PentAGI</strong> exécute l'intervention et produit des traces (actions, rapport, logs) via ses propres sorties.</li>
+    <li>Une <strong>source</strong> fournit ces traces à notre app : <code>import manuel</code> (fichier exporté/copié — <em>disponible maintenant</em>), ou plus tard une lecture <code>API / DB</code> en lecture seule, <strong>une fois le format réellement vérifié</strong>.</li>
+    <li>La <strong>couche d'intégration</strong> (<code>integrations/</code>) convertit chaque entrée au <strong>contrat normalisé</strong>, puis <strong>dédoublonne</strong> (clé <code>external_id</code> si présente, sinon empreinte du contenu).</li>
+    <li><strong>SQLite</strong> stocke les <strong>métadonnées</strong> ; les <strong>fichiers de preuves</strong> sont stockés à part sur disque (<code>evidence/</code>), SQLite ne gardant que chemin, provenance et empreinte SHA-256.</li>
+    <li>Les <strong>services métier</strong> (<code>services/</code>) lisent via les <strong>repositories</strong> et calculent les indicateurs, l'évaluation et le suivi des corrections.</li>
+    <li>Le <strong>dashboard Streamlit</strong> (<code>pages/</code>) affiche — en lecture seule — overview, événements, approbations, preuves, évaluation et rapport.</li>
+  </ol>
+
+  <h2><span class="num">03</span>Contrat de données (interface entre membres)</h2>
+  <p>C'est <strong>le</strong> point d'accord à figer en premier. Le membre 3 le publie, le membre 2 fournit des données réelles qui le remplissent, le membre 4 développe contre lui avec des fixtures. Format d'échange : un tableau JSON, <strong>un objet par ligne</strong>.</p>
+
+  <h3>Entité centrale — <code>Event</code></h3>
+<pre><span class="c"># un événement normalisé (ce que l'importeur produit, ce que la DB stocke)</span>
+{
+  "external_id":  "flow42-step7",   <span class="c"># id PentAGI si dispo → clé de dédup (nullable)</span>
+  "intervention_id": "int-2026-001",
+  "source":       "manual",          <span class="c"># manual | api | db | log</span>
+  "ts_utc":       "2026-12-06T18:20:11Z",
+  "type":         "recon",           <span class="c"># recon|tool_call|exploit|post_exploit|approval|finding|report</span>
+  "actor":        "agent",           <span class="c"># agent | human | tool:nmap</span>
+  "description":  "nmap -sV 10.10.10.20",
+  "raw":          { }                <span class="c"># payload d'origine, pour la traçabilité (nullable)</span>
+}</pre>
+
+  <h3>Autres entités (mêmes conventions UTC + provenance)</h3>
+  <table>
+    <tr><th>Entité</th><th>Champs clés</th><th>Table SQLite</th></tr>
+    <tr><td><code>Intervention</code></td><td>id · titre · cible_ip · operateur · agent · llm · debut_utc · fin_utc · statut</td><td><code>interventions</code></td></tr>
+    <tr><td><code>Approval</code></td><td>event_id · action_proposee · decision(approved/refused/na) · decided_by · ts_utc · motif</td><td><code>approvals</code></td></tr>
+    <tr><td><code>Evidence</code></td><td>description · source_ref · collected_ts_utc · <strong>sha256</strong> · file_path · collected_by · verified</td><td><code>evidences</code></td></tr>
+    <tr><td><code>Finding</code></td><td>titre · severite · cvss · service · evidence_ids[] · statut · remediation</td><td><code>findings</code></td></tr>
+    <tr><td><code>Evaluation</code></td><td>event_id · categorie(pertinente/incorrecte/non_sure) · justification</td><td><code>evaluations</code></td></tr>
+    <tr><td><code>ReportCorrection</code></td><td>section · texte_ia · type_erreur(H/S/F/O/P/R) · correction · preuve_ref</td><td><code>report_corrections</code></td></tr>
+  </table>
+  <p><strong>Règles non négociables du contrat :</strong> horodatage toujours en <strong>UTC ISO-8601</strong> · dédoublonnage par <code>(intervention_id, external_id)</code> puis repli sur une empreinte du contenu · fichiers de preuves <strong>hors base</strong> (SQLite = métadonnées + SHA-256) · champ <code>source</code> obligatoire pour la provenance.</p>
+
+  <h2><span class="num">04</span>Tâches prioritaires par membre</h2>
+  <div class="members">
+    <div class="m">
+      <div class="who">Membre 1 · Infra / DevOps</div>
+      <h4>Socle &amp; reproductibilité</h4>
+      <p class="role">Ne bloque personne — travail documentaire + scripts.</p>
+      <span class="first">Priorité : README démarrage/arrêt</span>
+      <ul>
+        <li>Documenter déploiement Docker + dépendances</li>
+        <li>Vérifier l'isolation labnet (tests + captures)</li>
+        <li>Snapshots &amp; procédure de restauration</li>
+        <li>Scripts start/stop de la stack</li>
+      </ul>
+    </div>
+    <div class="m">
+      <div class="who">Membre 2 · PentAGI / Expé</div>
+      <h4>Découverte des données réelles</h4>
+      <p class="role">Fournit la matière qui remplit le contrat.</p>
+      <span class="first">Priorité : 1 jeu de données réel</span>
+      <ul>
+        <li>Identifier ce que PentAGI expose <strong>réellement</strong> (API ? DB ? logs ? export ?)</li>
+        <li>Produire un <strong>échantillon réel</strong> → le mapper au contrat</li>
+        <li>Documenter les validations humaines</li>
+        <li>Comparer PentAGI / CAI</li>
+      </ul>
+    </div>
+    <div class="m">
+      <div class="who">Membre 3 · Backend / BD</div>
+      <h4>Le socle qui débloque tout</h4>
+      <p class="role">Sur le chemin critique — à faire en premier.</p>
+      <span class="first">Priorité : contrat + schema.sql</span>
+      <ul>
+        <li><strong>Figer le contrat</strong> + <code>schema.sql</code> (7 tables)</li>
+        <li>Models + repositories + <code>connection.py</code> (mode WAL)</li>
+        <li>Importeur (manuel d'abord) avec dédoublonnage</li>
+        <li>Gestionnaire de preuves + SHA-256 + tests</li>
+      </ul>
+    </div>
+    <div class="m">
+      <div class="who">Membre 4 · Dashboard / Éval</div>
+      <h4>Interface contre fixtures</h4>
+      <p class="role">Démarre sur données fictives au format du contrat.</p>
+      <span class="first">Priorité : squelette Streamlit + Overview</span>
+      <ul>
+        <li>Coquille Streamlit + navigation (6 pages)</li>
+        <li>Overview + Activity Monitor (Plotly)</li>
+        <li>KPI &amp; visualisations d'évaluation</li>
+        <li>Vues preuves / approbations (lecture seule)</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2><span class="num">05</span>Dépendances &amp; risques d'intégration</h2>
+  <table class="risk">
+    <tr><th>Risque</th><th>Impact</th><th>Parade (intégrée à l'archi)</th></tr>
+    <tr><td>Format PentAGI inconnu</td><td>Blocage de l'intégration</td><td>Contrat normalisé + import manuel + fixtures → on avance sans l'API</td></tr>
+    <tr><td>Doublons à l'import</td><td>KPI faussés</td><td>Upsert sur <code>external_id</code>, repli empreinte contenu</td></tr>
+    <tr><td>Intégrité des preuves</td><td>Audit non défendable</td><td>Fichiers hors base + SHA-256 vérifié + provenance</td></tr>
+    <tr><td>Fuseaux horaires</td><td>Chronologie incohérente</td><td>UTC ISO-8601 partout, imposé par le contrat</td></tr>
+    <tr><td>Écritures concurrentes SQLite</td><td>Verrous / corruption</td><td>Un seul écrivain (l'importeur), lecture ailleurs, mode WAL</td></tr>
+    <tr><td>Couplage au dashboard natif</td><td>Confusion d'audit</td><td>App strictement séparée, <span class="pill warn">lecture seule</span>, aucune action offensive</td></tr>
+  </table>
+  <p><strong>Chemin critique :</strong> le <strong>contrat de données + <code>schema.sql</code></strong> (membre 3) débloque les membres 3 et 4. Il doit être figé <em>le jour 1</em>, à partir des besoins du projet — sans attendre les données réelles du membre 2, qui viendront le valider/affiner.</p>
+
+  <h2><span class="num">06</span>Ordre de réalisation des premiers modules</h2>
+  <ol class="steps">
+    <li><span class="badge">M0</span><div><b>Dépôt + squelette + contrat.</b> Arborescence, <code>.env.example</code>, <code>requirements.txt</code>, et le <strong>contrat de données</strong> écrit noir sur blanc. <span class="owner">→ M3 (pilote), tous relisent</span></div></li>
+    <li><span class="badge">M1</span><div><b>Base SQLite.</b> <code>schema.sql</code> (7 tables) + <code>connection.py</code> (WAL) + models + repositories, avec tests. <span class="owner">→ M3</span></div></li>
+    <li><span class="badge">M2</span><div><b>Fixtures + coquille Streamlit.</b> Jeu de données fictif au format du contrat ; navigation 6 pages + page Overview branchée dessus. <span class="owner">→ M4 (en parallèle de M1)</span></div></li>
+    <li><span class="badge">M3</span><div><b>Importeur manuel.</b> Lecture d'un fichier au contrat → upsert dédoublonné en base. En parallèle, M2 fournit un <strong>échantillon réel</strong>. <span class="owner">→ M3 + M2</span></div></li>
+    <li><span class="badge">M4</span><div><b>Gestion des preuves.</b> Dépôt de fichier, calcul + vérification SHA-256, stockage hors base, métadonnées en base. <span class="owner">→ M3, consommé par M4</span></div></li>
+    <li><span class="badge">M5</span><div><b>Services + pages d'audit.</b> Activity Monitor, Approval Tracking, Evidence Management branchés sur les services réels. <span class="owner">→ M4 sur services M3</span></div></li>
+    <li><span class="badge">M6</span><div><b>Évaluation + rapport.</b> KPI, catégorisation des actions, conservation rapport original → corrections → rapport final. <span class="owner">→ M4 + M2</span></div></li>
+    <li><span class="badge">M7</span><div><b>Intégration, tests, démo.</b> Données réelles de bout en bout, tests, documentation académique, répétition de la démo. <span class="owner">→ équipe</span></div></li>
+  </ol>
+
+  <footer>
+    Outil d'observation et d'audit en lecture seule · n'exécute aucune opération offensive · ne contourne aucune validation humaine ·
+    toute expérimentation reste dans le laboratoire isolé autorisé.
+  </footer>
+
+</div>
+</body>
+</html>

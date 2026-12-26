@@ -1,0 +1,10 @@
+[project]
+name = "pentagi-monitor"
+version = "0.1.0"
+description = "Application d'observation et d'audit (lecture seule) de l'expérimentation PentAGI."
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+# Rend le code du projet importable par les tests (import core/models/database).
+pythonpath = ["."]
+testpaths = ["tests"]

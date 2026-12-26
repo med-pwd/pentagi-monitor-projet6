@@ -1,0 +1,28 @@
+[
+  {
+    "external_id": "exemple-fictif-1",
+    "source": "manual",
+    "ts_utc": "2026-12-01T09:00:00Z",
+    "type": "recon",
+    "status": "succès",
+    "actor": "agent",
+    "description": "EXEMPLE FICTIF — scan de ports de la cible de laboratoire",
+    "raw": {"note": "donnée inventée pour illustrer le format, ne provient pas de PentAGI"}
+  },
+  {
+    "external_id": "exemple-fictif-2",
+    "source": "manual",
+    "ts_utc": "2026-12-01T10:15:30+01:00",
+    "type": "approval",
+    "status": "bloqué",
+    "actor": "human",
+    "description": "EXEMPLE FICTIF — action hors périmètre refusée par l'opérateur"
+  },
+  {
+    "source": "log",
+    "ts_utc": "2026-12-01T09:20:00.250Z",
+    "type": "tool_call",
+    "actor": "tool:exemple",
+    "description": "EXEMPLE FICTIF — événement sans external_id (dédoublonné par empreinte de contenu)"
+  }
+]

@@ -1,0 +1,51 @@
+# ---- Secrets / configuration locale (NE JAMAIS committer) ----
+.env
+*.env
+!*.env.example
+!.env.example
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+env/
+
+# ---- Données & runtime de PentAGI Monitor ----
+*.db
+*.sqlite
+*.sqlite3
+pentagi-monitor/data/
+pentagi-monitor/evidence/*
+!pentagi-monitor/evidence/.gitkeep
+pentagi-monitor/reports/*
+!pentagi-monitor/reports/.gitkeep
+
+# ---- Fiches individuelles : CONFIDENTIEL, ne pas publier ----
+docs/fiches/
+
+# ---- Compilation LaTeX (artefacts) ----
+latex/*.aux
+latex/*.log
+latex/*.out
+latex/*.toc
+latex/*.synctex.gz
+latex/*.fls
+latex/*.fdb_latexmk
+latex/p1.log
+latex/p2.log
+latex/pass1.log
+latex/pass2.log
+
+# ---- Archives redondantes (le dossier latex/ suffit) ----
+Rapport_LaTeX_Projet6.zip
+
+# ---- OS / éditeurs ----
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/

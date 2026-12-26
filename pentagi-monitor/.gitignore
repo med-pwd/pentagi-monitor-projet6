@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Environnements virtuels
+.venv/
+venv/
+env/
+
+# Secrets — ne jamais committer
+.env
+
+# Bases SQLite (données locales)
+*.db
+*.db-wal
+*.db-shm
+
+# Données locales (on garde les dossiers, pas leur contenu)
+/data/*
+!/data/.gitkeep
+/evidence/*
+!/evidence/.gitkeep
+/reports/*
+!/reports/.gitkeep
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

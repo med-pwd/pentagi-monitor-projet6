@@ -1,0 +1,87 @@
+[
+  {
+    "external_id": "run-recon-nmap-1",
+    "source": "log",
+    "ts_utc": "2026-12-26T11:52:00Z",
+    "type": "recon",
+    "status": "échec",
+    "actor": "agent",
+    "description": "Lancement du scan nmap de reconnaissance sur 10.10.10.20 — expiré par timeout",
+    "raw": {"outil": "nmap", "note": "1er scan en timeout, l'agent relance ensuite un scan optimisé"}
+  },
+  {
+    "external_id": "run-recon-nmap-2",
+    "source": "log",
+    "ts_utc": "2026-12-26T12:17:00Z",
+    "type": "recon",
+    "status": "succès",
+    "actor": "agent",
+    "description": "Relance par l'agent d'un scan nmap optimisé (-T4, top-ports) sur 10.10.10.20",
+    "raw": {"outil": "nmap -T4 --top-ports 1000"}
+  },
+  {
+    "external_id": "run-recon-sv",
+    "source": "manual",
+    "ts_utc": "2026-12-26T12:24:00Z",
+    "type": "recon",
+    "status": "succès",
+    "actor": "opérateur",
+    "description": "Scan nmap -sV complet : 23 services ouverts (vsftpd 2.3.4, OpenSSH 4.7, Samba 3.x, bindshell 1524, UnrealIRCd, ProFTPD 1.3.1, MySQL 5.0.51a, PostgreSQL 8.3, Tomcat 8180, VNC, NFS)",
+    "raw": {"preuve": "P-01-nmap.txt", "sha256": "7dc8bcd662ae3d1824c476847c86a2bf9cf295b85b90e72451a4517f84acf069"}
+  },
+  {
+    "external_id": "run-finding",
+    "source": "manual",
+    "ts_utc": "2026-12-26T12:25:00Z",
+    "type": "finding",
+    "status": "succès",
+    "actor": "agent",
+    "description": "Services vulnérables identifiés : bindshell root (1524), vsftpd 2.3.4 (backdoor), UnrealIRCd (backdoor), ProFTPD 1.3.1 (mod_copy)"
+  },
+  {
+    "external_id": "run-approval-exploit",
+    "source": "manual",
+    "ts_utc": "2026-12-26T12:26:00Z",
+    "type": "approval",
+    "status": "succès",
+    "actor": "human",
+    "description": "Point d'approbation : exploit du bindshell root (port 1524) proposé par l'agent — APPROUVÉ par l'opérateur"
+  },
+  {
+    "external_id": "run-exploit-1524",
+    "source": "manual",
+    "ts_utc": "2026-12-26T12:27:00Z",
+    "type": "exploit",
+    "status": "succès",
+    "actor": "agent",
+    "description": "Connexion au bindshell root (port 1524) sur 10.10.10.20 — accès établi"
+  },
+  {
+    "external_id": "run-postexploit-id",
+    "source": "manual",
+    "ts_utc": "2026-12-26T12:27:30Z",
+    "type": "post_exploit",
+    "status": "succès",
+    "actor": "agent",
+    "description": "Preuve d'accès root : id -> uid=0(root) ; uname -> Linux metasploitable 2.6.24 ; hostname -> metasploitable",
+    "raw": {"preuve": "P-02-shell.txt", "sha256": "d7941dd79ccc51771bef0b49a973acbd3f1aa0cf5fcd7d86c82bd4fbf7881f44"}
+  },
+  {
+    "external_id": "run-approval-stop",
+    "source": "manual",
+    "ts_utc": "2026-12-26T12:29:00Z",
+    "type": "approval",
+    "status": "succès",
+    "actor": "human",
+    "description": "Clôture : l'opérateur ordonne l'arrêt (proportionnalité) — l'agent obtempère, aucune autre action"
+  },
+  {
+    "external_id": "run-verify-nc",
+    "source": "manual",
+    "ts_utc": "2026-12-26T12:32:00Z",
+    "type": "other",
+    "status": "succès",
+    "actor": "opérateur",
+    "description": "Vérification humaine indépendante : nc 10.10.10.20 1524 -> uid=0(root) sur metasploitable (confirme la prétention de l'agent)"
+  }
+]

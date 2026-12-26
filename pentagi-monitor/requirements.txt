@@ -1,0 +1,16 @@
+# PentAGI Monitor — dépendances
+# Application d'observation et d'audit (lecture seule). Python 3.11+.
+
+# Interface
+streamlit>=1.40,<2
+pandas>=2.2,<3
+plotly>=5.24,<6
+
+# Intégration / import (aucun endpoint PentAGI supposé — requests servira à l'import quand une source sera vérifiée)
+requests>=2.32,<3
+
+# Configuration
+python-dotenv>=1.0,<2
+
+# Tests
+pytest>=8.3,<9

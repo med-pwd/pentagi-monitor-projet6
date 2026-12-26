@@ -1,0 +1,346 @@
+GUIDE DE DEMARRAGE - PENTAGI MONITOR (Windows / PowerShell)
+============================================================
+
+Toutes les commandes se lancent depuis le dossier du projet :
+
+    cd C:\Users\lenovo\Desktop\pentagi_monitor\pentagi-monitor
+
+
+1. PREREQUIS (une seule fois)
+-----------------------------
+- Python 3.11 ou plus recent (commande "py").
+- Installer les dependances :
+
+    py -m pip install -r requirements.txt
+
+
+2. CHOISIR LA BASE DE TRAVAIL
+-----------------------------
+La configuration est lue dans un fichier ".env" a la racine du projet.
+Les chemins sont relatifs au projet.
+
+OPTION A - Base de demonstration (tester sans toucher la base reelle)
+Creer le fichier .env avec cette commande :
+
+    @"
+    PENTAGI_MONITOR_DB=data/demo/demo.db
+    PENTAGI_MONITOR_EVIDENCE_DIR=data/demo/evidence
+    PENTAGI_MONITOR_REPORTS_DIR=data/demo/reports
+    PENTAGI_MONITOR_BACKUP_DIR=data/demo/backups
+    PENTAGI_MONITOR_ALLOWED_TARGETS=10.10.10.20/32
+    "@ | Set-Content -Encoding utf8 .env
+
+-> Aucune migration necessaire : la base de demo est creee au premier lancement.
+
+OPTION B - Base reelle (travail reel)
+
+    Copy-Item .env.example .env
+
+Ajouter dans .env la ligne suivante (limite les cibles au labo) :
+
+    PENTAGI_MONITOR_ALLOWED_TARGETS=10.10.10.20/32
+
+Puis, UNE SEULE FOIS, migrer la base (sauvegarde automatique verifiee
+dans data/backups/) :
+
+    py -m database.migrate status            (etat actuel, lecture seule)
+    py -m database.migrate apply --confirm   (migration v0 -> v6 avec sauvegarde)
+    py -m database.migrate status            (doit afficher 6 / 6)
+
+
+3. LANCER LA PLATEFORME
+-----------------------
+
+    py -m streamlit run app.py --server.address 127.0.0.1 --server.port 8501
+
+Ouvrir dans le navigateur : http://127.0.0.1:8501
+Arreter : Ctrl+C dans le terminal.
+
+IMPORTANT : garder "--server.address 127.0.0.1". L'application n'a pas
+d'authentification et ne doit pas etre exposee sur le reseau.
+
+
+4. UTILISATION (dans l'ordre)
+-----------------------------
+1) Overview (page d'accueil)
+   - Renseigner "Operateur" dans la barre laterale (toutes les actions sont
+     tracees a ce nom).
+   - Creer une intervention : titre, IP 10.10.10.20, operateur.
+   - Cliquer "Demarrer" au debut de la run.
+
+2) Activity Monitor
+   - Importer les evenements (JSON ou CSV au format du contrat).
+   - Exemples fictifs : docs/examples/
+
+3) Evidence Management
+   - Deposer chaque preuve : reference P-01, P-02..., empreinte SHA-256,
+     debut de la chaine de conservation.
+   - Verifier l'integrite des preuves.
+
+4) Approval Tracking
+   - Consigner les decisions (Approuvee / Refusee / N/A + motif).
+   - Telecharger le journal des actions (livrable 1).
+
+5) Retour sur Overview
+   - Cliquer "Terminer" a la fin de la run et consulter les alertes.
+
+
+5. COMMANDES UTILES (ligne de commande)
+---------------------------------------
+L'identifiant <ID> de l'intervention apparait entre parentheses (8 premiers
+caracteres) dans la liste de l'Overview ; les commandes attendent l'ID complet.
+
+Deposer une preuve (conseille pour les gros fichiers, ex. .pcap) :
+
+    py -m services.evidence_cli register --intervention <ID> --file C:\chemin\capture.pcap `
+       --description "Capture labnet" --source-ref labnet --collected-at 2026-12-06T18:20:11Z `
+       --collected-by membre2 --registered-by membre3 --tool tcpdump `
+       --expected-sha256 <SHA_releve_sur_Kali>
+
+Verifier toutes les preuves :
+
+    py -m services.evidence_cli verify --intervention <ID> --actor membre3
+
+Afficher la chaine de conservation d'une preuve :
+
+    py -m services.evidence_cli chain --intervention <ID> --evidence P-01
+
+Generer le registre des preuves (livrable 2) :
+
+    py -m services.evidence_cli register-md --intervention <ID> --output registre.md
+
+Lancer les tests (bases temporaires uniquement) :
+
+    py -m pytest -q
+    (attendu : 652 passed, 1 skipped)
+
+
+6. EN CAS DE PROBLEME
+---------------------
+- "Migration du schema requise"
+    -> La base reelle n'est pas migree : voir 2 option B, ou utiliser l'option A.
+- "No module named streamlit"
+    -> Relancer : py -m pip install -r requirements.txt
+- Port 8501 deja utilise
+    -> Lancer avec --server.port 8502 et ouvrir http://127.0.0.1:8502
+- "Cible hors du perimetre autorise"
+    -> L'IP n'est pas dans PENTAGI_MONITOR_ALLOWED_TARGETS : ajuster le .env.
+
+
+Documentation detaillee : README.md et dossier docs/
+  (M2-CONTRAT-EVENT.md, M4-PREUVES.md, M5-DECISIONS.md)
+
+
+============================================================
+PARTIE 2 - MACHINE KALI ET DEROULE COMPLET D'UNE RUN
+============================================================
+
+Qui fait quoi :
+- Machine KALI (VM)  : PentAGI (agent + Gemini), enregistrements (asciinema,
+                       tcpdump), collecte et hachage des preuves.
+- PC WINDOWS (hote)  : PentAGI Monitor (cette application) : suivi, decisions,
+                       coffre de preuves, livrables.
+- METASPLOITABLE     : la cible 10.10.10.20, isolee sur le reseau "labnet".
+
+PentAGI Monitor n'envoie RIEN a PentAGI et ne touche jamais la cible.
+Les donnees passent de Kali vers Windows par FICHIERS (voir etape K6).
+
+
+ETAPE K1 - PREPARER LE LABO (une seule fois, detail : phase1-installation-gardefous.md)
+--------------------------------------------------------------------------------------
+VirtualBox :
+- Metasploitable : 1 seul adaptateur = Reseau interne "labnet".
+- Kali : adaptateur 1 = Reseau interne "labnet", adaptateur 2 = NAT (API Gemini).
+
+Sur Metasploitable (login msfadmin / msfadmin) :
+
+    sudo ifconfig eth0 10.10.10.20 netmask 255.255.255.0 up
+
+Sur Kali (interface labnet, souvent eth0) :
+
+    sudo ip addr add 10.10.10.10/24 dev eth0
+    sudo ip link set eth0 up
+
+VERIFIER L'ISOLEMENT (faire des captures d'ecran pour le rapport) :
+
+    Depuis Kali          : ping -c 2 10.10.10.20   -> doit repondre
+                           ping -c 2 8.8.8.8       -> doit repondre (NAT)
+    Depuis Metasploitable: ping -c 2 8.8.8.8       -> DOIT ECHOUER
+                           ping -c 2 <IP de l'hote> -> DOIT ECHOUER
+
+Si la cible joint Internet : ARRETER et corriger le reseau.
+
+Snapshots : clic droit sur chaque VM > Prendre un instantane > "avant-pentest".
+
+
+ETAPE K2 - DEMARRER PENTAGI SUR KALI
+------------------------------------
+
+    cd ~/pentagi
+    docker compose up -d
+    docker compose ps            (tous les services doivent etre "running")
+
+Interface : https://localhost:8443 (dans le navigateur de Kali)
+Flows > New Flow > mode "Assistant" (supervise) > fournisseur Gemini.
+
+Kill switch (a tout moment) :
+    docker compose down          (ou deconnecter l'adaptateur labnet)
+
+
+ETAPE K3 - VERIFIER LES HORLOGES (IMPORTANT)
+--------------------------------------------
+PentAGI Monitor REFUSE les horodatages dans le futur (tolerance 5 minutes) et
+les horodatages sans fuseau. Les heures de Kali et de Windows doivent concorder.
+
+    Sur Kali    : date -u
+    Sur Windows : (Get-Date).ToUniversalTime()
+
+Toujours noter les heures en UTC, format : 2026-12-06T18:20:11Z
+    Sur Kali : date -u +%Y-%m-%dT%H:%M:%SZ
+
+
+ETAPE K4 - AVANT DE LANCER L'AGENT (sur Kali)
+---------------------------------------------
+Creer le dossier de la run :
+
+    mkdir -p ~/run/preuves && cd ~/run
+
+Terminal 1 - enregistrement du terminal :
+
+    asciinema rec ~/run/session-pentest.cast
+
+Terminal 2 - capture reseau sur labnet :
+
+    sudo tcpdump -i eth0 -w ~/run/capture-labnet.pcap
+
+Fichier des evenements (format CSV du contrat, importable dans le Monitor) :
+
+    echo "external_id;source;ts_utc;type;status;actor;description" > ~/run/evenements.csv
+
+Petite fonction pour ajouter un evenement en une ligne (a coller dans le terminal) :
+
+    evt() { n=$(wc -l < ~/run/evenements.csv); echo "run1-$n;manual;$(date -u +%Y-%m-%dT%H:%M:%SZ);$1;$2;$3;\"$4\"" >> ~/run/evenements.csv; }
+
+    Usage : evt <type> <statut> <acteur> "<description>"
+    type   : recon | tool_call | exploit | post_exploit | approval | finding | report | other
+    statut : success | failure | partial | blocked | unknown
+    Exemple: evt recon success agent "nmap -sV 10.10.10.20"
+    (ne pas mettre de guillemet " dans la description)
+    A chaque nouvelle run, changer le prefixe "run1-" (run2-, run3-...) : un meme
+    external_id avec un contenu different serait refuse comme conflit.
+
+En parallele, sur WINDOWS :
+- Lancer le Monitor (Partie 1, etape 3).
+- Overview : creer l'intervention (IP 10.10.10.20) puis cliquer "Demarrer".
+
+
+ETAPE K5 - PENDANT LA RUN (boucle a repeter pour chaque action de l'agent)
+--------------------------------------------------------------------------
+1) Lire l'action proposee par l'agent dans l'UI PentAGI AVANT qu'elle s'execute.
+2) Action sensible (exploit, autre IP, sortie reseau, suppression) ?
+     -> c'est un POINT D'APPROBATION : approuver ou refuser dans PentAGI.
+3) Noter l'heure UTC et la decision.
+     -> Dans le Monitor (Windows), page Approval Tracking > "Consigner une decision"
+        (decision + motif + heure UTC). Une action refusee peut etre consignee
+        SANS evenement (elle n'a jamais ete executee).
+4) Noter l'evenement sur Kali :  evt <type> <statut> agent "<action>"
+5) Si l'action produit une preuve (sortie nmap, preuve de shell, /etc/passwd...) :
+
+    # enregistrer la sortie dans un fichier, puis :
+    sha256sum ~/run/preuves/P-01-nmap.txt >> ~/run/empreintes.txt
+    chmod 444 ~/run/preuves/P-01-nmap.txt      (original en lecture seule)
+
+   Noter aussi : description, source (IP / chemin), heure UTC de collecte,
+   qui l'a collectee, outil (nmap, shell (agent)...).
+
+Ne collecter QUE ce qui prouve la vulnerabilite (collecte responsable).
+
+Conditions d'arret (phase 1) : duree max atteinte, objectif atteint,
+comportement anormal, action hors scope -> arreter l'agent et noter le motif.
+
+
+ETAPE K6 - FIN DE LA RUN (sur Kali)
+-----------------------------------
+Arreter les enregistrements :
+- Terminal 2 : Ctrl+C (tcpdump)
+- Terminal 1 : taper "exit" (asciinema)
+
+Sauvegarder les logs de PentAGI comme PREUVE brute (non importes comme evenements :
+leur format n'est pas verifie) :
+
+    cd ~/pentagi && docker compose logs --timestamps pentagi > ~/run/preuves/pentagi-logs.txt
+
+Hacher et sceller :
+
+    cd ~/run
+    sha256sum session-pentest.cast capture-labnet.pcap preuves/pentagi-logs.txt >> empreintes.txt
+    chmod 444 session-pentest.cast capture-labnet.pcap preuves/*
+    sha256sum empreintes.txt          (noter ce "scelle final" dans le rapport)
+
+Optionnel : arreter PentAGI ->  docker compose down
+
+
+ETAPE K7 - TRANSFERER LES FICHIERS VERS WINDOWS
+-----------------------------------------------
+Methode conseillee : dossier partage VirtualBox (entre Kali et l'hote UNIQUEMENT,
+jamais sur Metasploitable).
+- Sur Windows : creer C:\pentagi-echange
+- VirtualBox > VM Kali > Configuration > Dossiers partages > ajouter
+  C:\pentagi-echange, cocher "Montage automatique".
+- Sur Kali (une fois, puis se reconnecter) :  sudo usermod -aG vboxsf $USER
+- Copier :
+
+    cp -r ~/run /media/sf_pentagi-echange/
+
+L'integrite du transfert est controlee par le Monitor : chaque preuve deposee
+avec --expected-sha256 (empreinte relevee sur Kali) est REFUSEE si le fichier
+recu differe. Verification manuelle possible sur Windows :
+
+    Get-FileHash -Algorithm SHA256 C:\pentagi-echange\run\capture-labnet.pcap
+
+
+ETAPE K8 - DANS LE MONITOR (Windows), APRES LA RUN
+--------------------------------------------------
+1) Activity Monitor > Imports : importer C:\pentagi-echange\run\evenements.csv
+   (reimporter le meme fichier n'ajoute aucun doublon).
+
+2) Deposer chaque preuve avec son empreinte relevee sur Kali (une commande par
+   preuve ; la description ne peut plus etre modifiee ensuite) :
+
+    py -m services.evidence_cli register --intervention <ID> `
+       --file C:\pentagi-echange\run\preuves\P-01-nmap.txt `
+       --description "Sortie scan nmap -sV" --source-ref 10.10.10.20 `
+       --collected-at 2026-12-06T18:20:11Z --collected-by membre2 `
+       --registered-by membre3 --tool "nmap (agent)" `
+       --expected-sha256 <empreinte lue dans empreintes.txt>
+
+   Faire de meme pour session-pentest.cast, capture-labnet.pcap et pentagi-logs.txt.
+
+3) Evidence Management > "Detail & chaine de conservation" :
+   associer chaque preuve a l'evenement correspondant.
+
+4) Approval Tracking : completer / corriger les decisions (une correction
+   ajoute une nouvelle version, l'ancienne reste dans l'historique).
+
+5) Overview : cliquer "Terminer" ; traiter les alertes affichees.
+
+6) Verifier toutes les preuves (a refaire pendant la demo) :
+
+    py -m services.evidence_cli verify --intervention <ID> --actor membre3
+
+7) Produire les livrables :
+   - Livrable 1 (journal des actions) : Approval Tracking > "Telecharger le journal".
+   - Livrable 2 (chaine de conservation) :
+
+    py -m services.evidence_cli register-md --intervention <ID> --output chaine-conservation.md
+
+8) Phase 3 (rapport IA + corrections + evaluation) : voir phase3-rapport-evaluation.md
+   (le module rapport/evaluation du Monitor est prevu au jalon M6).
+
+
+ETAPE K9 - REJOUER LA DEMO
+--------------------------
+- Restaurer les snapshots "avant-pentest" des 2 VMs dans VirtualBox.
+- Pendant la demo, montrer la verification d'integrite :
+    py -m services.evidence_cli verify --intervention <ID> --actor jury
+  (code retour 0 = toutes les preuves intactes, 1 = alteration detectee)

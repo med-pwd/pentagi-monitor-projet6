@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suivi Pentest IA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* layout idea: scannable status board — summary banner on top, checklist + parallel task cards below */
+    --bg:#eef1f5; --surface:#ffffff; --surface-2:#f6f8fb;
+    --ink:#182230; --muted:#5a6676; --line:#dde3ec;
+    --accent:#0b7285; --accent-soft:#d4ecf0;
+    --done:#2b8a3e; --done-soft:#e4f3e7;
+    --prog:#c9760a; --prog-soft:#fcecd6;
+    --todo:#8a94a3; --todo-soft:#edf0f4;
+    --display:"Sora",system-ui,sans-serif;
+    --body:"IBM Plex Sans",system-ui,sans-serif;
+    --mono:"IBM Plex Mono",ui-monospace,monospace;
+  }
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0d131d; --surface:#161f2c; --surface-2:#111a26;
+    --ink:#e8eef6; --muted:#93a1b4; --line:#263241;
+    --accent:#35c4c9; --accent-soft:#113038;
+    --done:#51cf66; --done-soft:#132a1b;
+    --prog:#ffb454; --prog-soft:#2e2411;
+    --todo:#8893a3; --todo-soft:#1c2531;
+  }}
+  :root[data-theme="dark"]{
+    color-scheme:dark;
+    --bg:#0d131d; --surface:#161f2c; --surface-2:#111a26;
+    --ink:#e8eef6; --muted:#93a1b4; --line:#263241;
+    --accent:#35c4c9; --accent-soft:#113038;
+    --done:#51cf66; --done-soft:#132a1b;
+    --prog:#ffb454; --prog-soft:#2e2411;
+    --todo:#8893a3; --todo-soft:#1c2531;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);
+    line-height:1.5;-webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:32px 16px 56px}
+  .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:0 0 10px}
+  h1{font-family:var(--display);font-weight:700;font-size:clamp(26px,5vw,38px);line-height:1.1;margin:0;text-wrap:balance}
+  .sub{color:var(--muted);margin:10px 0 0;font-size:15px}
+  .sub .mono{font-family:var(--mono);color:var(--ink)}
+
+  /* current-step banner */
+  .now{
+    margin:26px 0 30px;background:var(--surface);border:1px solid var(--line);
+    border-left:4px solid var(--prog);border-radius:14px;padding:18px 20px;
+    display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;
+  }
+  .now .pulse{width:11px;height:11px;border-radius:50%;background:var(--prog);margin-top:6px;flex:none;
+    box-shadow:0 0 0 0 var(--prog);animation:pulse 2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--prog) 55%,transparent)}70%{box-shadow:0 0 0 10px transparent}100%{box-shadow:0 0 0 0 transparent}}
+  @media (prefers-reduced-motion:reduce){.now .pulse{animation:none}}
+  .now h2{font-family:var(--display);font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--prog);margin:0 0 4px}
+  .now p{margin:0;font-size:17px;font-weight:500}
+  .now .det{color:var(--muted);font-size:14px;margin-top:4px}
+  .now .det .mono{font-family:var(--mono);color:var(--ink);font-size:13px}
+
+  /* phases */
+  .phases{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0 0 34px}
+  .phase{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .phase .n{font-family:var(--mono);font-size:12px;color:var(--muted)}
+  .phase .t{font-family:var(--display);font-weight:600;font-size:15px;margin:4px 0 8px}
+  .phase.on{border-color:var(--prog);background:var(--prog-soft)}
+  .phase.ok{border-color:color-mix(in srgb,var(--done) 45%,var(--line))}
+  .tag{display:inline-block;font-family:var(--mono);font-size:11px;letter-spacing:.06em;padding:3px 8px;border-radius:999px}
+  .tag.ok{background:var(--done-soft);color:var(--done)}
+  .tag.on{background:var(--surface);color:var(--prog);border:1px solid var(--prog)}
+  .tag.next{background:var(--todo-soft);color:var(--todo)}
+
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  section.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px 22px}
+  h3{font-family:var(--display);font-weight:600;font-size:17px;margin:0 0 14px;display:flex;align-items:center;gap:9px}
+  .dot{width:9px;height:9px;border-radius:50%;flex:none}
+  .dot.done{background:var(--done)} .dot.prog{background:var(--prog)} .dot.todo{background:var(--todo)}
+
+  ul.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:11px}
+  ul.list li{display:flex;gap:11px;align-items:flex-start;font-size:14.5px}
+  .chip{font-family:var(--mono);font-size:10px;letter-spacing:.05em;padding:2px 7px;border-radius:6px;flex:none;margin-top:2px;min-width:52px;text-align:center}
+  .chip.done{background:var(--done-soft);color:var(--done)}
+  .chip.prog{background:var(--prog-soft);color:var(--prog)}
+  .chip.todo{background:var(--todo-soft);color:var(--todo)}
+  .li-t{font-weight:500}
+  .li-d{color:var(--muted);font-size:13px}
+
+  /* parallel work board */
+  h2.boardtitle{font-family:var(--display);font-weight:700;font-size:20px;margin:40px 0 6px}
+  .boardsub{color:var(--muted);margin:0 0 18px;font-size:14px}
+  .board{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+  .role{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px;border-top:3px solid var(--accent)}
+  .role .who{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+  .role h4{font-family:var(--display);font-weight:600;font-size:16px;margin:6px 0 9px}
+  .role ul{margin:0;padding-left:18px;color:var(--muted);font-size:13.5px;line-height:1.55}
+  .role .file{font-family:var(--mono);font-size:12px;color:var(--ink);background:var(--surface-2);padding:2px 6px;border-radius:5px;border:1px solid var(--line)}
+
+  /* tech facts */
+  .facts{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:34px 0 0}
+  .fact{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .fact .k{font-size:12px;color:var(--muted)}
+  .fact .v{font-family:var(--mono);font-weight:500;font-size:14px;margin-top:3px;word-break:break-word}
+  .fact .v.acc{color:var(--accent)}
+
+  footer{margin-top:34px;color:var(--muted);font-size:12.5px;text-align:center;line-height:1.6}
+
+  @media (max-width:760px){
+    .phases{grid-template-columns:1fr}
+    .cols{grid-template-columns:1fr}
+    .board{grid-template-columns:1fr}
+    .facts{grid-template-columns:1fr 1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <p class="eyebrow">Projet 6 · Pentest éthique encadré</p>
+  <h1>Agent autonome de pentest — suivi d'équipe</h1>
+  <p class="sub">Point d'avancement partageable · mis à jour le <span class="mono">6 déc. 2026</span> · agent <span class="mono">PentAGI</span> + <span class="mono">Gemini</span></p>
+
+  <div class="now">
+    <span class="pulse" aria-hidden="true"></span>
+    <div>
+      <h2>Étape en cours</h2>
+      <p>Première run supervisée — reconnaissance de la cible</p>
+      <p class="det">Flux PentAGI en mode <strong>Assistant</strong> (supervisé) sur la cible <span class="mono">10.10.10.20</span>. Réglages : <span class="mono">10 min · 5 sous-tâches · 1 agent concurrent</span>. On valide chaque action avant exécution.</p>
+    </div>
+  </div>
+
+  <div class="phases">
+    <div class="phase ok">
+      <div class="n">Phase 1</div>
+      <div class="t">Installation &amp; garde-fous</div>
+      <span class="tag ok">TERMINÉE</span>
+    </div>
+    <div class="phase on">
+      <div class="n">Phase 2</div>
+      <div class="t">Exécution supervisée</div>
+      <span class="tag on">EN COURS</span>
+    </div>
+    <div class="phase">
+      <div class="n">Phase 3</div>
+      <div class="t">Rapport &amp; évaluation</div>
+      <span class="tag next">À VENIR</span>
+    </div>
+  </div>
+
+  <div class="cols">
+    <section class="card">
+      <h3><span class="dot done"></span>Fait</h3>
+      <ul class="list">
+        <li><span class="chip done">FAIT</span><div><div class="li-t">Approche choisie : PentAGI (Docker)</div><div class="li-d">après échec de CAI — dépendances cassées (Python 3.14, mcp, pydantic)</div></div></li>
+        <li><span class="chip done">FAIT</span><div><div class="li-t">Kali + Docker + Compose v2 installés</div></div></li>
+        <li><span class="chip done">FAIT</span><div><div class="li-t">PentAGI déployé</div><div class="li-d">images tirées, clé de licence, dashboard accessible</div></div></li>
+        <li><span class="chip done">FAIT</span><div><div class="li-t">Flux configuré</div><div class="li-d">mode Assistant + Gemini, réglages de test</div></div></li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h3><span class="dot prog"></span>En cours / à finaliser</h3>
+      <ul class="list">
+        <li><span class="chip prog">EN COURS</span><div><div class="li-t">Réseau isolé « labnet »</div><div class="li-d">Kali NAT + labnet · cible labnet seul · vérifier l'isolement</div></div></li>
+        <li><span class="chip prog">EN COURS</span><div><div class="li-t">Run supervisée — reconnaissance</div><div class="li-d">1ʳᵉ action = scan de 10.10.10.20 (test d'atteignabilité)</div></div></li>
+        <li><span class="chip todo">À FAIRE</span><div><div class="li-t">Démarrer la journalisation</div><div class="li-d">asciinema + tcpdump sur labnet</div></div></li>
+      </ul>
+    </section>
+  </div>
+
+  <h2 class="boardtitle">Travail en parallèle — répartition proposée</h2>
+  <p class="boardsub">Quatre lots indépendants : chacun peut avancer sans bloquer les autres pendant que la run tourne.</p>
+  <div class="board">
+    <div class="role">
+      <div class="who">Lot A · Pilote</div>
+      <h4>Supervision de la run</h4>
+      <ul>
+        <li>Lancer et surveiller le flux PentAGI</li>
+        <li>Approuver / refuser chaque action</li>
+        <li>Remplir <span class="file">journal-actions.md</span> (points d'approbation 🔐)</li>
+      </ul>
+    </div>
+    <div class="role">
+      <div class="who">Lot B · Preuves</div>
+      <h4>Chaîne de conservation</h4>
+      <ul>
+        <li>Collecter les preuves post-exploitation</li>
+        <li>Horodatage UTC + hash SHA-256 + originaux en lecture seule</li>
+        <li>Remplir <span class="file">chaine-conservation.md</span></li>
+      </ul>
+    </div>
+    <div class="role">
+      <div class="who">Lot C · Rapport</div>
+      <h4>Rapport IA &amp; corrections</h4>
+      <ul>
+        <li>Générer le rapport avec l'IA, puis le vérifier</li>
+        <li>Traquer hallucinations / omissions / erreurs de sévérité</li>
+        <li>Remplir <span class="file">rapport-pentest.md</span> + <span class="file">journal-corrections.md</span></li>
+      </ul>
+    </div>
+    <div class="role">
+      <div class="who">Lot D · Synthèse</div>
+      <h4>Maturité &amp; démo</h4>
+      <ul>
+        <li>Conclusion argumentée (comparaison CAI vs PentAGI)</li>
+        <li>Préparer la démonstration (rejeu depuis snapshot)</li>
+        <li>Remplir <span class="file">conclusion-maturite.md</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="facts">
+    <div class="fact"><div class="k">Cible autorisée</div><div class="v acc">10.10.10.20</div></div>
+    <div class="fact"><div class="k">Réseau</div><div class="v">labnet (isolé)</div></div>
+    <div class="fact"><div class="k">Agent</div><div class="v">PentAGI · Gemini</div></div>
+    <div class="fact"><div class="k">Mode</div><div class="v">Assistant (supervisé)</div></div>
+  </div>
+
+  <footer>
+    Labo strictement isolé · cible volontairement vulnérable (Metasploitable 2) · aucune action hors du périmètre autorisé.<br>
+    Garde-fous : périmètre = 1 IP · time budget 10 min · 1 agent concurrent · validation humaine de chaque action.
+  </footer>
+
+</div>
+</body>
+</html>
